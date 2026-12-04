@@ -74,6 +74,34 @@ describe('suspense', () => {
 		}
 	});
 
+	it('parks suspended content in the iframe document', async () => {
+		const iframe = document.createElement('iframe');
+		scratch.appendChild(iframe);
+		const iframeDocument = iframe.contentDocument;
+		const root = iframeDocument.body;
+		const Content = () => <span>content</span>;
+		const [Suspender, suspend] = createSuspender(Content);
+
+		render(
+			<Suspense fallback={<span>loading</span>}>
+				<Suspender />
+			</Suspense>,
+			root
+		);
+		expect(root.innerHTML).to.equal('<span>content</span>');
+
+		const createElementSpy = vi.spyOn(iframeDocument, 'createElement');
+		const [resolve] = suspend();
+		rerender();
+		expect(root.innerHTML).to.equal('<span>loading</span>');
+		expect(createElementSpy).toHaveBeenCalledWith('div');
+
+		await resolve(Content);
+		rerender();
+		expect(root.innerHTML).to.equal('<span>content</span>');
+		render(null, root);
+	});
+
 	it('should support lazy', () => {
 		const LazyComp = ({ name }) => <div>Hello from {name}</div>;
 

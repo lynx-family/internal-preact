@@ -2277,9 +2277,7 @@ describe('render()', () => {
 		expect(scratch.innerHTML).to.equal('hello world');
 	});
 
-	// Lynx fork: nodes are created from `options.document`, not the container's
-	// ownerDocument, so alternate-document rendering is unsupported.
-	describe.skip('Alternative document', () => {
+	describe('Alternative document', () => {
 		it('Renders in an iframe', () => {
 			const iframe = document.createElement('iframe');
 			scratch.appendChild(iframe);
@@ -2299,6 +2297,53 @@ describe('render()', () => {
 			);
 			expect(rootCreateElementSpy).not.toBeCalled();
 			expect(iframeCreateElementSpy).toBeCalled();
+		});
+
+		it.skipIf(
+			typeof CustomElementRegistry == 'undefined' ||
+				!('initialize' in CustomElementRegistry.prototype)
+		)('uses the scoped custom element registry of the container', () => {
+			const registry = new CustomElementRegistry();
+			class ScopedEl extends HTMLElement {}
+			registry.define('x-scoped', ScopedEl);
+
+			const host = document.createElement('div');
+			scratch.appendChild(host);
+			const root = host.attachShadow({
+				mode: 'open',
+				customElementRegistry: registry
+			});
+
+			render(
+				<div>
+					<x-scoped />
+				</div>,
+				root
+			);
+
+			const div = root.firstChild;
+			expect(div.customElementRegistry).to.equal(registry);
+			expect(div.firstChild).to.be.instanceOf(ScopedEl);
+			expect(div.firstChild.customElementRegistry).to.equal(registry);
+		});
+
+		it('falls back to the global document for containers without an ownerDocument', () => {
+			// A fake container like `createRootFragment()` from preact-root-fragment
+			const container = {
+				nodeType: 1,
+				parentNode: scratch,
+				firstChild: null,
+				childNodes: [],
+				insertBefore: (c, r) => scratch.insertBefore(c, r),
+				appendChild: c => scratch.appendChild(c),
+				removeChild: c => scratch.removeChild(c)
+			};
+
+			render(<div>Hello world</div>, container);
+			expect(scratch.innerHTML).to.equal('<div>Hello world</div>');
+
+			render('Hello text', container);
+			expect(scratch.innerHTML).to.equal('Hello text');
 		});
 	});
 });

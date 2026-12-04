@@ -519,7 +519,8 @@ function cloneNode(node) {
  * @param {boolean} isHydrating Whether or not we are in hydration
  * @param {any[]} refQueue an array of elements needed to invoke refs
  * @param {PreactElement} parentDom The parent this element will be inserted
- * into; new nodes are created from its ownerDocument (e.g. iframes)
+ * into; new nodes are created from its ownerDocument (e.g. iframes), or from
+ * the global document for containers that don't have one
  * @returns {PreactElement}
  */
 function diffElementNodes(
@@ -576,9 +577,7 @@ function diffElementNodes(
 	}
 
 	if (!dom) {
-		// Lynx: nodes are created from `options.document` (the host runtime's
-		// injected fake document) rather than `parentDom.ownerDocument`.
-		const doc = options.document;
+		const doc = parentDom.ownerDocument || document;
 		if (!nodeType) {
 			dom = doc.createTextNode(newProps);
 			// See comment below on the element-creation path.
@@ -586,7 +585,14 @@ function diffElementNodes(
 			return dom;
 		}
 
-		dom = doc.createElementNS(namespace, nodeType, newProps.is && newProps);
+		// Without `is`, the parent doubles as the creation options so its
+		// `customElementRegistry` (scoped registries on shadow roots/elements) is
+		// inherited. The spec throws when `is` and a registry are both passed.
+		dom = doc.createElementNS(
+			namespace,
+			nodeType,
+			newProps.is ? newProps : parentDom
+		);
 		// Baseline `__slotIndex` on fresh DOM so insert()'s slot-branch only
 		// fires on a real cross-slot transition, not spuriously on first
 		// placement (when `__slotIndex` would otherwise be `undefined` and

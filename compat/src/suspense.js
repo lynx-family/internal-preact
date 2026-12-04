@@ -202,7 +202,8 @@ function createSuspense() {
 			// (i.e. due to a setState further up in the tree)
 			// it's _children prop is null, in this case we "forget" about the parked vnodes to detach
 			if (this._vnode._children) {
-				const detachedParent = options.document.createElement('div');
+				const doc = this._parentDom.ownerDocument || document;
+				const detachedParent = doc.createElement('div');
 				const detachedComponent = this._vnode._children[0]._component;
 				this._vnode._children[0] = detachedClone(
 					this._detachOnNextRender,
